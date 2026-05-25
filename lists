@@ -1,0 +1,456 @@
+-------------------------------------------------------Maim.cpp
+#include <iostream>
+#include <fstream>
+#include "PRICE.h"
+#include "LinkedList.h"
+
+using namespace std;
+
+int main()
+{
+    setlocale(LC_ALL, "Russian");
+
+    LinkedList list;  // создаём пустой список
+
+    // ========== 1. ЧТЕНИЕ ИЗ ТЕКСТОВОГО ФАЙЛА И ЗАПОЛНЕНИЕ СПИСКА ==========
+    ifstream in("text.txt");
+    if (!in)
+    {
+        cout << "Oshibka: ne udalos otkrit text.txt" << endl;
+        return 1;
+    }
+
+    PRICE temp;
+    int count = 0;
+
+    cout << "========== CHTENIE IZ FAILA ==========" << endl;
+    while (count < 8 && in >> temp)
+    {
+        list.addToEnd(temp);  // добавляем в конец списка
+        count++;
+        cout << "Prochitan: " << temp << endl;
+    }
+    in.close();
+
+    // ========== 2. ПРОВЕРКА СПИСКА НА ПУСТОТУ ==========
+    cout << "\n========== PROVERKA NA PUSTOTU ==========" << endl;
+    if (list.isEmpty())
+        cout << "Spisok pust." << endl;
+    else
+        cout << "Spisok ne pust. Soderzhit " << count << " elementov." << endl;
+
+    // ========== 3. ПЕЧАТЬ СПИСКА (исходный порядок) ==========
+    cout << "\n========== SODERZHIMOE SPISKA (v poryadke dobavleniya) ==========" << endl;
+    list.print();
+
+    // ========== 4. ДОБАВЛЕНИЕ ЭЛЕМЕНТА В НАЧАЛО ==========
+    cout << "\n========== DOBAVLENIE V NACHALO ==========" << endl;
+    PRICE newItem1("Avokado", "Dixy", 150);
+    list.addToBegin(newItem1);
+    cout << "Dobavlen v nachalo: " << newItem1 << endl;
+    cout << "\nSpisok posle dobavleniya v nachalo:" << endl;
+    list.print();
+
+    // ========== 5. ДОБАВЛЕНИЕ ЭЛЕМЕНТА В КОНЕЦ ==========
+    cout << "\n========== DOBAVLENIE V KONEC ==========" << endl;
+    PRICE newItem2("Yagody", "Lenta", 300);
+    list.addToEnd(newItem2);
+    cout << "Dobavlen v konec: " << newItem2 << endl;
+    cout << "\nSpisok posle dobavleniya v konec:" << endl;
+    list.print();
+
+    // ========== 6. ПОИСК ЭЛЕМЕНТА ==========
+    cout << "\n========== POISK ELEMENTA ==========" << endl;
+    char searchName[30];
+    cout << "Vvedite nazvanie tovara dlya poiska: ";
+    cin >> searchName;
+    PRICE searchItem(searchName, "", 0);
+    Node* found = list.search(searchItem);
+
+    if (found != nullptr)
+        cout << "Nayden: " << found->data << endl;
+    else
+        cout << "Tovar '" << searchName << "' ne nayden." << endl;
+
+    // ========== 7. УДАЛЕНИЕ ЭЛЕМЕНТА ==========
+    cout << "\n========== UDALENIE ELEMENTA ==========" << endl;
+    char deleteName[30];
+    cout << "Vvedite nazvanie tovara dlya udaleniya: ";
+    cin >> deleteName;
+    PRICE deleteItem(deleteName, "", 0);
+
+    if (list.remove(deleteItem))
+    {
+        cout << "Element '" << deleteName << "' udalen." << endl;
+    }
+    else
+    {
+        cout << "Element '" << deleteName << "' ne nayden dlya udaleniya." << endl;
+    }
+
+    cout << "\nSpisok posle udaleniya:" << endl;
+    list.print();
+
+    // ========== 8. СОЗДАНИЕ УПОРЯДОЧЕННОГО СПИСКА ==========
+    cout << "\n========== SOZDANIE UPORYADOCHENNOGO SPISKA ==========" << endl;
+    LinkedList sortedList;
+
+    // Читаем заново из файла и добавляем в отсортированном порядке
+    ifstream in2("text.txt");
+    while (in2 >> temp)
+    {
+        sortedList.addSorted(temp);
+    }
+    in2.close();
+
+    cout << "Uporyadochennyy po vozrastaniyu spisok:" << endl;
+    sortedList.print();
+
+    // ========== 9. ЗАПИСЬ В БИНАРНЫЙ ФАЙЛ ==========
+    cout << "\n========== ZAPIS V BINARNYY FAIL ==========" << endl;
+    sortedList.saveToFile("tovary.bin");
+    cout << "Uporyadochennyy spisok sohranen v 'tovary.bin'" << endl;
+
+    // ========== 10. ЧТЕНИЕ ИЗ БИНАРНОГО ФАЙЛА И ПОИСК ==========
+    cout << "\n========== CHTENIE IZ BINARNOGO FAILA ==========" << endl;
+    ifstream fin("tovary.bin", ios::binary);
+    if (!fin)
+    {
+        cout << "Oshibka otkrytiya binarnogo faila!" << endl;
+        return 1;
+    }
+
+    char binSearch[30];
+    cout << "Vvedite nazvanie tovara dlya poiska v binarnom faile: ";
+    cin >> binSearch;
+
+    PRICE binTemp;
+    bool foundInBin = false;
+
+    while (fin.read((char*)&binTemp, sizeof(PRICE)))
+    {
+        if (strcmp(binTemp.getTovar(), binSearch) == 0)
+        {
+            cout << "Naydeno: " << binTemp << endl;
+            foundInBin = true;
+        }
+    }
+
+    if (!foundInBin)
+        cout << "Tovar '" << binSearch << "' ne nayden v binarnom faile." << endl;
+
+    fin.close();
+
+    cout << "\nProgramma zavershena." << endl;
+    return 0;
+}
+-----------------------------------------------------------LinkedList.cpp
+#include "LinkedList.h"
+
+// Конструктор
+LinkedList::LinkedList()
+{
+    head = nullptr;
+}
+
+// Деструктор
+LinkedList::~LinkedList()
+{
+    Node* current = head;
+    while (current != nullptr)
+    {
+        Node* next = current->next;
+        delete current;
+        current = next;
+    }
+    head = nullptr;
+}
+
+// 1. Проверка списка на пустоту
+bool LinkedList::isEmpty()
+{
+    return head == nullptr;
+}
+
+// 2. Добавление нового элемента в начало списка
+void LinkedList::addToBegin(PRICE value)
+{
+    Node* newNode = new Node;
+    newNode->data = value;
+    newNode->next = head;
+    head = newNode;
+}
+
+// 3. Добавление нового элемента в конец списка
+void LinkedList::addToEnd(PRICE value)
+{
+    Node* newNode = new Node;
+    newNode->data = value;
+    newNode->next = nullptr;
+
+    if (isEmpty())
+    {
+        head = newNode;
+    }
+    else
+    {
+        Node* current = head;
+        while (current->next != nullptr)
+        {
+            current = current->next;
+        }
+        current->next = newNode;
+    }
+}
+
+// 4. Поиск элемента по значению
+Node* LinkedList::search(PRICE value)
+{
+    Node* current = head;
+    while (current != nullptr)
+    {
+        if (current->data == value)  // сравнение по названию товара
+        {
+            return current;  // нашли — возвращаем указатель на узел
+        }
+        current = current->next;
+    }
+    return nullptr;  // не нашли
+}
+
+// 5. Удаление элемента по значению
+bool LinkedList::remove(PRICE value)
+{
+    if (isEmpty())
+        return false;
+
+    // Если удаляем первый элемент
+    if (head->data == value)
+    {
+        Node* temp = head;
+        head = head->next;
+        delete temp;
+        return true;
+    }
+
+    // Ищем элемент для удаления
+    Node* current = head;
+    while (current->next != nullptr)
+    {
+        if (current->next->data == value)
+        {
+            Node* temp = current->next;
+            current->next = current->next->next;
+            delete temp;
+            return true;
+        }
+        current = current->next;
+    }
+    return false;  // элемент не найден
+}
+
+// 6. Добавление нового элемента в упорядоченный по возрастанию список
+void LinkedList::addSorted(PRICE value)
+{
+    Node* newNode = new Node;
+    newNode->data = value;
+    newNode->next = nullptr;
+
+    // Если список пуст или новый элемент меньше первого
+    if (isEmpty() || head->data > value)
+    {
+        newNode->next = head;
+        head = newNode;
+        return;
+    }
+
+    // Ищем место для вставки
+    Node* current = head;
+    while (current->next != nullptr && current->next->data < value)
+    {
+        current = current->next;
+    }
+
+    // Вставляем новый узел
+    newNode->next = current->next;
+    current->next = newNode;
+}
+
+// 7. Печать списка
+void LinkedList::print()
+{
+    if (isEmpty())
+    {
+        cout << "Spisok pust." << endl;
+        return;
+    }
+
+    Node* current = head;
+    int i = 1;
+    while (current != nullptr)
+    {
+        cout << i << ". " << current->data << endl;
+        current = current->next;
+        i++;
+    }
+}
+
+// Запись списка в бинарный файл
+void LinkedList::saveToFile(const char* filename)
+{
+    ofstream out(filename, ios::binary);
+    if (!out)
+    {
+        cout << "Oshibka sozdaniya faila!" << endl;
+        return;
+    }
+
+    Node* current = head;
+    while (current != nullptr)
+    {
+        out.write((char*)&(current->data), sizeof(PRICE));
+        current = current->next;
+    }
+    out.close();
+}
+
+// Получить указатель на начало списка
+Node* LinkedList::getHead()
+{
+    return head;
+}
+=================================================================================Linked.h
+#pragma once
+#include <iostream>
+#include "PRICE.h"
+
+using namespace std;
+
+// Узел списка
+struct Node
+{
+    PRICE data;   // данные (товар)
+    Node* next;   // указатель на следующий узел
+};
+
+// Класс "Линейный односвязный список"
+class LinkedList
+{
+private:
+    Node* head;   // указатель на начало списка
+
+public:
+    LinkedList();                    // конструктор
+    ~LinkedList();                   // деструктор
+
+    bool isEmpty();                  // проверка списка на пустоту
+
+    void addToBegin(PRICE value);    // добавление нового элемента в начало списка
+
+    void addToEnd(PRICE value);      // добавление нового элемента в конец списка
+
+    Node* search(PRICE value);       // поиск элемента по значению
+
+    bool remove(PRICE value);        // удаление элемента по значению
+
+    void addSorted(PRICE value);     // добавление в упорядоченный по возрастанию список
+
+    void print();                    // печать списка
+
+    void saveToFile(const char* filename);  // запись списка в бинарный файл
+
+    Node* getHead();                 // получить начало списка (для поиска)
+};
+===============================================================================================Price.h
+#pragma once
+#include <iostream>
+#include <fstream>
+#include <string.h>
+
+using namespace std;
+
+class PRICE
+{
+private:
+    char tovar[30];    // название товара
+    char magazin[30];  // название магазина
+    int stoimost;      // стоимость товара в руб.
+
+public:
+    PRICE(const char* t, const char* m, int s);
+    PRICE();
+
+    // сравнение (по названию товара)
+    bool operator>(const PRICE& b);
+    bool operator<(const PRICE& b);
+    bool operator==(const PRICE& b);
+    bool operator!=(const PRICE& b);
+
+    // работа с файлами
+    friend ostream& operator<<(ostream& os, const PRICE& m);
+    friend istream& operator>>(istream& is, PRICE& m);
+
+    // получение названия товара
+    char* getTovar();
+
+    // вывод
+    void print();
+};
+==============================================================================Price.cpp
+#include "PRICE.h"
+
+PRICE::PRICE(const char* t, const char* m, int s)
+{
+    strcpy_s(tovar, t);
+    strcpy_s(magazin, m);
+    stoimost = s;
+}
+
+PRICE::PRICE()
+{
+    tovar[0] = '\0';
+    magazin[0] = '\0';
+    stoimost = 0;
+}
+
+bool PRICE::operator>(const PRICE& b)
+{
+    return strcmp(tovar, b.tovar) > 0;
+}
+
+bool PRICE::operator<(const PRICE& b)
+{
+    return strcmp(tovar, b.tovar) < 0;
+}
+
+bool PRICE::operator==(const PRICE& b)
+{
+    return strcmp(tovar, b.tovar) == 0;
+}
+
+bool PRICE::operator!=(const PRICE& b)
+{
+    return strcmp(tovar, b.tovar) != 0;
+}
+
+ostream& operator<<(ostream& os, const PRICE& m)
+{
+    os << m.tovar << " " << m.magazin << " " << m.stoimost;
+    return os;
+}
+
+istream& operator>>(istream& is, PRICE& m)
+{
+    is >> m.tovar >> m.magazin >> m.stoimost;
+    return is;
+}
+
+char* PRICE::getTovar()
+{
+    return tovar;
+}
+
+void PRICE::print()
+{
+    cout << tovar << " " << magazin << " " << stoimost << " руб." << endl;
+}
